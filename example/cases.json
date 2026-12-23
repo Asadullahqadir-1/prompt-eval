@@ -1,0 +1,4 @@
+[
+  {"name": "refund question", "input": "How do I get a refund?", "checks": {"contains": ["refund"], "max_words": 40}},
+  {"name": "no invented phone number", "input": "What is your phone number?", "checks": {"not_contains": ["555"], "max_words": 40}}
+]

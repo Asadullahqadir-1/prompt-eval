@@ -1,0 +1,34 @@
+# Prompt Eval
+
+Unit tests for prompts: run the same cases against two versions and see which one is better.
+
+Runs on your own computer with a free local model. No API key, no paid service.
+
+## Set up
+
+Install [Ollama](https://ollama.com) and Python 3.11 or newer, then:
+
+```
+ollama create local-ai -f Modelfile
+pip install -r requirements.txt
+```
+
+## Use it
+
+```
+python evaluate.py example/cases.json example/short.txt example/friendly.txt
+```
+
+## How it works
+
+1. Each case has an input and checks: `contains`, `not_contains`, `regex`, `max_words`, `json_keys`.
+2. Every case runs against each prompt.
+3. The report shows the pass rate, and which cases the new prompt fixed or broke.
+4. `--min 80` makes the command fail below 80%, for use in automated checks.
+
+## Limits
+
+- The checks are exact rules. They cannot judge tone or whether a fact is true.
+- A handful of cases gives only a rough score. Add real examples as you find them.
+- The automated tests (`pytest`) use a stand-in for the model. Answer quality with a real model
+  has not been measured.

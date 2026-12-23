@@ -1,0 +1,70 @@
+"""Usage: python evaluate.py cases.json prompt_a.txt [prompt_b.txt] [--min 80]"""
+import argparse
+import json
+import re
+from pathlib import Path
+
+from llm import ask, run_cli
+
+
+def check(reply: str, rules: dict) -> list[str]:
+    """Return the rules that the reply breaks."""
+    text, broken = reply.lower(), []
+    known = {"contains", "not_contains", "regex", "max_words", "json_keys"}
+    if unknown := set(rules) - known:
+        raise ValueError(f"Unknown check: {', '.join(sorted(unknown))}")
+    broken += [f"missing '{w}'" for w in rules.get("contains", []) if w.lower() not in text]
+    broken += [f"should not say '{w}'" for w in rules.get("not_contains", []) if w.lower() in text]
+    if "regex" in rules and not re.search(rules["regex"], reply):
+        broken.append(f"does not match {rules['regex']}")
+    if "max_words" in rules and len(reply.split()) > rules["max_words"]:
+        broken.append(f"{len(reply.split())} words, limit {rules['max_words']}")
+    if "json_keys" in rules:
+        try:
+            data = json.loads(reply)
+            absent = [k for k in rules["json_keys"] if not isinstance(data, dict) or k not in data]
+            broken += [f"JSON has no '{k}'" for k in absent]
+        except json.JSONDecodeError:
+            broken.append("is not valid JSON")
+    return broken
+
+
+def evaluate(prompt: str, cases: list[dict]) -> list[dict]:
+    return [{"name": c["name"], "broken": check(reply, c["checks"]), "reply": reply}
+            for c in cases for reply in [ask(prompt, c["input"])]]
+
+
+def pass_rate(results: list[dict]) -> float:
+    return 100 * sum(not r["broken"] for r in results) / len(results)
+
+
+def compare(old: list[dict], new: list[dict]) -> dict[str, list[str]]:
+    pairs = [(a["name"], bool(a["broken"]), bool(b["broken"])) for a, b in zip(old, new)]
+    return {"fixed": [n for n, a, b in pairs if a and not b], "newly broken": [n for n, a, b in pairs if b and not a]}
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("cases")
+    parser.add_argument("prompts", nargs="+")
+    parser.add_argument("--min", type=float, default=0, help="fail if the last prompt scores below this percentage")
+    args = parser.parse_args()
+    cases = json.loads(Path(args.cases).read_text(encoding="utf-8"))
+    if not cases:
+        raise ValueError("The cases file is empty.")
+    runs = []
+    for path in args.prompts:
+        results = evaluate(Path(path).read_text(encoding="utf-8"), cases)
+        runs.append(results)
+        print(f"\n{path}: {pass_rate(results):.0f}% passed")
+        for r in results:
+            print(f"  {'FAIL' if r['broken'] else 'pass'}  {r['name']}" + (f": {'; '.join(r['broken'])}" if r["broken"] else ""))
+    if len(runs) > 1:
+        for change, names in compare(runs[0], runs[-1]).items():
+            print(f"\n{change}: {', '.join(names) or 'none'}")
+    if pass_rate(runs[-1]) < args.min:
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    run_cli(main)
