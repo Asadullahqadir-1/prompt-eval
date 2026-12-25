@@ -1,7 +1,7 @@
 import pytest
 
 import evaluate as app
-from evaluate import check, compare, evaluate, pass_rate
+from evaluate import check, compare, evaluate, pass_rate, validate
 
 
 def test_each_kind_of_check():
@@ -12,9 +12,23 @@ def test_each_kind_of_check():
     assert check("oops", {"json_keys": ["a"]}) == ["is not valid JSON"]
 
 
-def test_typo_in_a_check_is_an_error_not_a_pass():
-    with pytest.raises(ValueError):
-        check("x", {"containz": ["y"]})
+@pytest.mark.parametrize("change, message", [
+    ({"checks": {"containz": ["y"]}}, "unknown check: containz"),
+    ({"checks": {"contains": "refund"}}, "must be a list"),
+    ({"checks": {"regex": "("}}, "does not work"),
+    ({"checks": {}}, "always pass"),
+])
+def test_mistakes_are_found_before_the_model_runs(change, message):
+    good = {"name": "one", "input": "x", "checks": {"contains": ["y"]}}
+    validate([good])
+    with pytest.raises(ValueError, match=message):
+        validate([good, {**good, **change}])
+
+
+def test_cases_file_must_have_complete_cases():
+    for wrong in ([], {}, [{"name": "one"}], ["text"]):
+        with pytest.raises(ValueError):
+            validate(wrong)
 
 
 def test_comparison_shows_fixes_and_regressions(monkeypatch):

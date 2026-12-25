@@ -7,12 +7,34 @@ from pathlib import Path
 from llm import ask, run_cli
 
 
+KNOWN = {"contains", "not_contains", "regex", "max_words", "json_keys"}
+
+
+def validate(cases) -> None:
+    """Find mistakes in the cases file before spending minutes on the model."""
+    if not isinstance(cases, list) or not cases:
+        raise ValueError("The cases file must be a list with at least one case.")
+    for number, case in enumerate(cases, 1):
+        missing = [key for key in ("name", "input", "checks") if not isinstance(case, dict) or key not in case]
+        if missing:
+            raise ValueError(f"Case {number} has no {', '.join(missing)}.")
+        label = f"Case {number} ({case['name']})"
+        if not case["checks"]:
+            raise ValueError(f"{label} has no checks, so it would always pass.")
+        if unknown := set(case["checks"]) - KNOWN:
+            raise ValueError(f"{label} has an unknown check: {', '.join(sorted(unknown))}.")
+        for rule in ("contains", "not_contains", "json_keys"):
+            if not isinstance(case["checks"].get(rule, []), list):
+                raise ValueError(f"{label}: {rule} must be a list, such as [\"refund\"].")
+        try:
+            re.compile(case["checks"].get("regex", ""))
+        except re.error as e:
+            raise ValueError(f"{label} has a regex that does not work: {e}.") from None
+
+
 def check(reply: str, rules: dict) -> list[str]:
     """Return the rules that the reply breaks."""
     text, broken = reply.lower(), []
-    known = {"contains", "not_contains", "regex", "max_words", "json_keys"}
-    if unknown := set(rules) - known:
-        raise ValueError(f"Unknown check: {', '.join(sorted(unknown))}")
     broken += [f"missing '{w}'" for w in rules.get("contains", []) if w.lower() not in text]
     broken += [f"should not say '{w}'" for w in rules.get("not_contains", []) if w.lower() in text]
     if "regex" in rules and not re.search(rules["regex"], reply):
@@ -50,8 +72,7 @@ def main():
     parser.add_argument("--min", type=float, default=0, help="fail if the last prompt scores below this percentage")
     args = parser.parse_args()
     cases = json.loads(Path(args.cases).read_text(encoding="utf-8"))
-    if not cases:
-        raise ValueError("The cases file is empty.")
+    validate(cases)
     runs = []
     for path in args.prompts:
         results = evaluate(Path(path).read_text(encoding="utf-8"), cases)
