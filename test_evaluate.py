@@ -1,3 +1,6 @@
+import json
+import sys
+
 import pytest
 
 import evaluate as app
@@ -37,3 +40,18 @@ def test_comparison_shows_fixes_and_regressions(monkeypatch):
     old, new = evaluate("old", cases), evaluate("new", cases)
     assert pass_rate(old) == 50
     assert compare(old, new) == {"fixed": ["two"], "newly broken": ["one"]}
+
+
+def test_show_prints_only_the_failed_replies(monkeypatch, tmp_path, capsys):
+    cases = [{"name": n, "input": n, "checks": {"contains": ["ok"]}} for n in ("good", "bad")]
+    (tmp_path / "cases.json").write_text(json.dumps(cases))
+    (tmp_path / "p.txt").write_text("prompt")
+    monkeypatch.setattr(app, "ask", lambda prompt, text: "ok fine" if text == "good" else "line one\nline two")
+    files = [str(tmp_path / "cases.json"), str(tmp_path / "p.txt")]
+    monkeypatch.setattr(sys, "argv", ["evaluate.py", *files])
+    app.main()
+    assert "line one" not in capsys.readouterr().out
+    monkeypatch.setattr(sys, "argv", ["evaluate.py", *files, "--show"])
+    app.main()
+    shown = capsys.readouterr().out
+    assert "        line one\n        line two" in shown and "ok fine" not in shown

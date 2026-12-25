@@ -1,4 +1,4 @@
-"""Usage: python evaluate.py cases.json prompt_a.txt [prompt_b.txt] [--min 80]"""
+"""Usage: python evaluate.py cases.json prompt_a.txt [prompt_b.txt] [--min 80] [--show]"""
 import argparse
 import json
 import re
@@ -70,6 +70,7 @@ def main():
     parser.add_argument("cases")
     parser.add_argument("prompts", nargs="+")
     parser.add_argument("--min", type=float, default=0, help="fail if the last prompt scores below this percentage")
+    parser.add_argument("--show", action="store_true", help="also print the reply of every failed case")
     args = parser.parse_args()
     cases = json.loads(Path(args.cases).read_text(encoding="utf-8"))
     validate(cases)
@@ -80,6 +81,8 @@ def main():
         print(f"\n{path}: {pass_rate(results):.0f}% passed")
         for r in results:
             print(f"  {'FAIL' if r['broken'] else 'pass'}  {r['name']}" + (f": {'; '.join(r['broken'])}" if r["broken"] else ""))
+            if args.show and r["broken"]:
+                print("        " + (r["reply"].strip() or "(empty reply)").replace("\n", "\n        "))
     if len(runs) > 1:
         for change, names in compare(runs[0], runs[-1]).items():
             print(f"\n{change}: {', '.join(names) or 'none'}")
