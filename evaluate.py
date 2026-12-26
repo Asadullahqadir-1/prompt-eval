@@ -1,4 +1,4 @@
-"""Usage: python evaluate.py cases.json prompt_a.txt [prompt_b.txt] [--min 80] [--show] [--runs 3]"""
+"""Usage: python evaluate.py cases.json prompt_a.txt [prompt_b.txt] [--min 80] [--show] [--runs 3] [--save results.json]"""
 import argparse
 import json
 import re
@@ -78,12 +78,15 @@ def main():
     parser.add_argument("prompts", nargs="+")
     parser.add_argument("--min", type=float, default=0, help="fail if the last prompt scores below this percentage")
     parser.add_argument("--runs", type=int, default=1, help="ask every case this many times")
+    parser.add_argument("--save", type=Path, help="write every result to a new JSON file")
     parser.add_argument("--show", action="store_true", help="also print the reply of every failed case")
     args = parser.parse_args()
     cases = json.loads(Path(args.cases).read_text(encoding="utf-8"))
     validate(cases)
     if args.runs < 1:
         raise ValueError("--runs must be at least 1.")
+    if args.save and args.save.exists():
+        raise ValueError(f"{args.save} already exists. Choose another name.")
     runs = []
     for path in args.prompts:
         results = evaluate(Path(path).read_text(encoding="utf-8"), cases, args.runs)
@@ -94,6 +97,10 @@ def main():
             print(f"  {'FAIL' if r['broken'] else 'pass'}  {r['name']}{count}" + (f": {'; '.join(r['broken'])}" if r["broken"] else ""))
             if args.show and r["broken"]:
                 print("        " + (r["reply"].strip() or "(empty reply)").replace("\n", "\n        "))
+    if args.save:
+        report = [{"prompt": path, "pass_rate": round(pass_rate(r), 1), "results": r} for path, r in zip(args.prompts, runs)]
+        args.save.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+        print(f"\nSaved to {args.save}")
     if len(runs) > 1:
         for change, names in compare(runs[0], runs[-1]).items():
             print(f"\n{change}: {', '.join(names) or 'none'}")

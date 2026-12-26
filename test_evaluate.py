@@ -64,3 +64,16 @@ def test_a_case_must_pass_every_time(monkeypatch):
     shaky, steady = evaluate("p", cases, runs=3)
     assert (shaky["passed"], shaky["reply"], bool(shaky["broken"])) == (2, "no", True)
     assert (steady["passed"], steady["broken"]) == (3, [])
+
+
+def test_results_can_be_saved_once(monkeypatch, tmp_path):
+    (tmp_path / "cases.json").write_text(json.dumps([{"name": "one", "input": "x", "checks": {"contains": ["ok"]}}]))
+    (tmp_path / "p.txt").write_text("prompt")
+    monkeypatch.setattr(app, "ask", lambda *a: "ok")
+    saved = tmp_path / "results.json"
+    monkeypatch.setattr(sys, "argv", ["evaluate.py", str(tmp_path / "cases.json"), str(tmp_path / "p.txt"), "--save", str(saved)])
+    app.main()
+    report = json.loads(saved.read_text(encoding="utf-8"))
+    assert report[0]["pass_rate"] == 100 and report[0]["results"][0]["reply"] == "ok"
+    with pytest.raises(ValueError, match="already exists"):
+        app.main()

@@ -26,7 +26,8 @@ python evaluate.py example/cases.json example/short.txt example/friendly.txt
 3. The report shows the pass rate, and which cases the new prompt fixed or broke.
 4. `--min 80` makes the command fail below 80%, for use in automated checks.
 5. `--runs 3` asks every case three times, and all three replies must pass.
-6. `--show` prints the full reply of every failed case, so you can see what went wrong.
+6. `--save results.json` keeps every reply and score, so you can compare them later.
+7. `--show` prints the full reply of every failed case, so you can see what went wrong.
 
 ## Limits
 
