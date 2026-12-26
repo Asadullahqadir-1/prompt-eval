@@ -58,12 +58,13 @@ def test_show_prints_only_the_failed_replies(monkeypatch, tmp_path, capsys):
 
 
 def test_a_case_must_pass_every_time(monkeypatch):
-    replies = iter(["ok", "no", "ok", "ok", "ok", "ok"])
-    monkeypatch.setattr(app, "ask", lambda *a: next(replies))
+    replies, options = iter(["ok", "no", "ok", "ok", "ok", "ok"]), []
+    monkeypatch.setattr(app, "ask", lambda *a, **o: options.append(o) or next(replies))
     cases = [{"name": n, "input": n, "checks": {"contains": ["ok"]}} for n in ("shaky", "steady")]
     shaky, steady = evaluate("p", cases, runs=3)
     assert (shaky["passed"], shaky["reply"], bool(shaky["broken"])) == (2, "no", True)
     assert (steady["passed"], steady["broken"]) == (3, [])
+    assert options == [{"temperature": 0.7}] * 6
 
 
 def test_results_can_be_saved_once(monkeypatch, tmp_path):

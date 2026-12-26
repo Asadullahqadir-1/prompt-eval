@@ -53,9 +53,11 @@ def check(reply: str, rules: dict) -> list[str]:
 
 def evaluate(prompt: str, cases: list[dict], runs: int = 1) -> list[dict]:
     """Ask each case one or more times. A case passes only if every reply passes, so luck does not count."""
+    # At temperature 0 the model gives almost the same reply every time, so repeating it would prove nothing
+    options = {"temperature": 0.7} if runs > 1 else {}
     results = []
     for case in cases:
-        replies = [ask(prompt, case["input"]) for _ in range(runs)]
+        replies = [ask(prompt, case["input"], **options) for _ in range(runs)]
         checked = [(check(reply, case["checks"]), reply) for reply in replies]
         broken, reply = next((c for c in checked if c[0]), checked[0])
         results.append({"name": case["name"], "broken": broken, "reply": reply,

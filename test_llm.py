@@ -1,3 +1,5 @@
+from unittest.mock import MagicMock
+
 import pytest
 from pydantic import BaseModel
 
@@ -24,3 +26,13 @@ def test_gives_up_with_a_clear_error(monkeypatch):
     monkeypatch.setattr(llm, "ask", lambda *a, **k: "nope")
     with pytest.raises(RuntimeError, match="expected format"):
         llm.ask_json("s", "u", Shape)
+
+
+def test_replies_are_steady_unless_asked_otherwise(monkeypatch):
+    sent = []
+    fake = MagicMock()
+    fake.chat.completions.create.side_effect = lambda **options: sent.append(options["temperature"]) or MagicMock()
+    monkeypatch.setattr(llm, "_client", lambda: fake)
+    llm.ask("s", "u")
+    llm.ask("s", "u", temperature=0.7)
+    assert sent == [0, 0.7]

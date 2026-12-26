@@ -25,8 +25,9 @@ def _client() -> openai.OpenAI:
 
 def ask(system: str, user, **options) -> str:
     """One question, one answer. `user` is text, or a list of parts when sending an image."""
+    options = {"temperature": 0, **options}
     reply = _client().chat.completions.create(
-        model=settings()[1], temperature=0,
+        model=settings()[1],
         messages=[{"role": "system", "content": system}, {"role": "user", "content": user}], **options)
     return reply.choices[0].message.content or ""
 
