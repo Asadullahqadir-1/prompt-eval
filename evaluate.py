@@ -1,4 +1,5 @@
-"""Usage: python evaluate.py cases.json prompt_a.txt [prompt_b.txt] [--min 80] [--show] [--runs 3] [--save results.json]"""
+"""Usage: python evaluate.py cases.json prompt_a.txt [prompt_b.txt] [--min 80] [--show] [--runs 3] [--save results.json]
+Add --before results.json to see what changed since an earlier --save."""
 import argparse
 import json
 import re
@@ -80,8 +81,21 @@ def pass_rate(results: list[dict]) -> float:
 
 
 def compare(old: list[dict], new: list[dict]) -> dict[str, list[str]]:
-    pairs = [(a["name"], bool(a["broken"]), bool(b["broken"])) for a, b in zip(old, new)]
+    """Cases are matched by name, because the cases file may have changed since an earlier run."""
+    before = {r["name"]: bool(r["broken"]) for r in old}
+    pairs = [(r["name"], before[r["name"]], bool(r["broken"])) for r in new if r["name"] in before]
     return {"fixed": [n for n, a, b in pairs if a and not b], "newly broken": [n for n, a, b in pairs if b and not a]}
+
+
+def load_results(path: Path) -> list[dict]:
+    """The results of the last prompt in a file written by --save."""
+    try:
+        results = json.loads(path.read_text(encoding="utf-8"))[-1]["results"]
+        if all({"name", "broken"} <= set(r) for r in results):
+            return results
+    except (json.JSONDecodeError, KeyError, IndexError, TypeError):
+        pass
+    raise ValueError(f"{path} was not written by --save.")
 
 
 def main():
@@ -91,6 +105,7 @@ def main():
     parser.add_argument("--min", type=float, default=0, help="fail if the last prompt scores below this percentage")
     parser.add_argument("--runs", type=int, default=1, help="ask every case this many times")
     parser.add_argument("--save", type=Path, help="write every result to a new JSON file")
+    parser.add_argument("--before", type=Path, help="compare with a file from an earlier --save")
     parser.add_argument("--show", action="store_true", help="also print the reply of every failed case")
     args = parser.parse_args()
     cases = json.loads(Path(args.cases).read_text(encoding="utf-8"))
@@ -99,6 +114,7 @@ def main():
         raise ValueError("--runs must be at least 1.")
     if args.save and args.save.exists():
         raise ValueError(f"{args.save} already exists. Choose another name.")
+    earlier = load_results(args.before) if args.before else None
     runs = []
     for path in args.prompts:
         results = evaluate(Path(path).read_text(encoding="utf-8"), cases, args.runs)
@@ -116,6 +132,10 @@ def main():
     if len(runs) > 1:
         for change, names in compare(runs[0], runs[-1]).items():
             print(f"\n{change}: {', '.join(names) or 'none'}")
+    if earlier is not None:
+        print(f"\nSince {args.before}:")
+        for change, names in compare(earlier, runs[-1]).items():
+            print(f"  {change}: {', '.join(names) or 'none'}")
     if pass_rate(runs[-1]) < args.min:
         raise SystemExit(1)
 

@@ -17,6 +17,8 @@ pip install -r requirements.txt
 
 ```
 python evaluate.py example/cases.json example/short.txt example/friendly.txt
+python evaluate.py example/cases.json example/short.txt --save monday.json
+python evaluate.py example/cases.json example/short.txt --before monday.json   # what changed since then
 ```
 
 ## How it works

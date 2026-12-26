@@ -90,3 +90,20 @@ def test_exact_answers_beginnings_and_shortest_length():
 def test_values_of_the_wrong_kind_are_found_early(checks):
     with pytest.raises(ValueError, match="must be (text|a whole number)"):
         validate([{"name": "one", "input": "x", "checks": checks}])
+
+
+def test_results_are_compared_with_an_earlier_run(tmp_path, monkeypatch, capsys):
+    case = lambda name, word: {"name": name, "input": "x", "checks": {"contains": [word]}}
+    (tmp_path / "cases.json").write_text(json.dumps([case("new case", "good"), case("b", "good"), case("a", "bad")]))
+    (tmp_path / "p.txt").write_text("prompt")
+    old = [{"prompt": "p", "results": [{"name": "a", "broken": []}, {"name": "b", "broken": ["missing"]}]}]
+    (tmp_path / "old.json").write_text(json.dumps(old))
+    monkeypatch.setattr(app, "ask", lambda *a, **k: "good")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["evaluate.py", "cases.json", "p.txt", "--before", "old.json"])
+    app.main()
+    assert capsys.readouterr().out.endswith("Since old.json:\n  fixed: b\n  newly broken: a\n")
+    for text in ("{}", "[]", "oops"):
+        (tmp_path / "old.json").write_text(text)
+        with pytest.raises(ValueError, match="not written by --save"):
+            app.main()
