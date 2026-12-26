@@ -78,3 +78,15 @@ def test_results_can_be_saved_once(monkeypatch, tmp_path):
     assert report[0]["pass_rate"] == 100 and report[0]["results"][0]["reply"] == "ok"
     with pytest.raises(ValueError, match="already exists"):
         app.main()
+
+
+def test_exact_answers_beginnings_and_shortest_length():
+    assert check(" Positive\n", {"equals": "positive", "starts_with": "POS", "min_words": 1}) == []
+    assert check("It is positive", {"equals": "positive", "starts_with": "pos", "min_words": 4}) == [
+        "is not exactly 'positive'", "does not start with 'pos'", "3 words, at least 4 wanted"]
+
+
+@pytest.mark.parametrize("checks", [{"max_words": "40"}, {"min_words": True}, {"equals": 5}, {"regex": ["a"]}])
+def test_values_of_the_wrong_kind_are_found_early(checks):
+    with pytest.raises(ValueError, match="must be (text|a whole number)"):
+        validate([{"name": "one", "input": "x", "checks": checks}])

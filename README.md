@@ -21,7 +21,8 @@ python evaluate.py example/cases.json example/short.txt example/friendly.txt
 
 ## How it works
 
-1. Each case has an input and checks: `contains`, `not_contains`, `regex`, `max_words`, `json_keys`.
+1. Each case has an input and checks: `contains`, `not_contains`, `equals`, `starts_with`,
+   `regex`, `min_words`, `max_words`, `json_keys`.
 2. Every case runs against each prompt.
 3. The report shows the pass rate, and which cases the new prompt fixed or broke.
 4. `--min 80` makes the command fail below 80%, for use in automated checks.

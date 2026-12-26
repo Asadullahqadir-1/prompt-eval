@@ -7,7 +7,7 @@ from pathlib import Path
 from llm import ask, run_cli
 
 
-KNOWN = {"contains", "not_contains", "regex", "max_words", "json_keys"}
+KNOWN = {"equals", "starts_with", "min_words", "contains", "not_contains", "regex", "max_words", "json_keys"}
 
 
 def validate(cases) -> None:
@@ -26,6 +26,10 @@ def validate(cases) -> None:
         for rule in ("contains", "not_contains", "json_keys"):
             if not isinstance(case["checks"].get(rule, []), list):
                 raise ValueError(f"{label}: {rule} must be a list, such as [\"refund\"].")
+        for rule, kind, name in (("equals", str, "text"), ("starts_with", str, "text"), ("regex", str, "text"),
+                                 ("min_words", int, "a whole number"), ("max_words", int, "a whole number")):
+            if rule in case["checks"] and type(case["checks"][rule]) is not kind:
+                raise ValueError(f"{label}: {rule} must be {name}.")
         try:
             re.compile(case["checks"].get("regex", ""))
         except re.error as e:
@@ -39,6 +43,12 @@ def check(reply: str, rules: dict) -> list[str]:
     broken += [f"should not say '{w}'" for w in rules.get("not_contains", []) if w.lower() in text]
     if "regex" in rules and not re.search(rules["regex"], reply):
         broken.append(f"does not match {rules['regex']}")
+    if "equals" in rules and " ".join(text.split()) != " ".join(rules["equals"].lower().split()):
+        broken.append(f"is not exactly '{rules['equals']}'")
+    if "starts_with" in rules and not text.lstrip().startswith(rules["starts_with"].lower()):
+        broken.append(f"does not start with '{rules['starts_with']}'")
+    if "min_words" in rules and len(reply.split()) < rules["min_words"]:
+        broken.append(f"{len(reply.split())} words, at least {rules['min_words']} wanted")
     if "max_words" in rules and len(reply.split()) > rules["max_words"]:
         broken.append(f"{len(reply.split())} words, limit {rules['max_words']}")
     if "json_keys" in rules:
