@@ -1,4 +1,4 @@
-"""Usage: python evaluate.py cases.json prompt_a.txt [prompt_b.txt] [--min 80] [--show]"""
+"""Usage: python evaluate.py cases.json prompt_a.txt [prompt_b.txt] [--min 80] [--show] [--runs 3]"""
 import argparse
 import json
 import re
@@ -51,9 +51,16 @@ def check(reply: str, rules: dict) -> list[str]:
     return broken
 
 
-def evaluate(prompt: str, cases: list[dict]) -> list[dict]:
-    return [{"name": c["name"], "broken": check(reply, c["checks"]), "reply": reply}
-            for c in cases for reply in [ask(prompt, c["input"])]]
+def evaluate(prompt: str, cases: list[dict], runs: int = 1) -> list[dict]:
+    """Ask each case one or more times. A case passes only if every reply passes, so luck does not count."""
+    results = []
+    for case in cases:
+        replies = [ask(prompt, case["input"]) for _ in range(runs)]
+        checked = [(check(reply, case["checks"]), reply) for reply in replies]
+        broken, reply = next((c for c in checked if c[0]), checked[0])
+        results.append({"name": case["name"], "broken": broken, "reply": reply,
+                        "passed": sum(not b for b, _ in checked), "runs": runs})
+    return results
 
 
 def pass_rate(results: list[dict]) -> float:
@@ -70,17 +77,21 @@ def main():
     parser.add_argument("cases")
     parser.add_argument("prompts", nargs="+")
     parser.add_argument("--min", type=float, default=0, help="fail if the last prompt scores below this percentage")
+    parser.add_argument("--runs", type=int, default=1, help="ask every case this many times")
     parser.add_argument("--show", action="store_true", help="also print the reply of every failed case")
     args = parser.parse_args()
     cases = json.loads(Path(args.cases).read_text(encoding="utf-8"))
     validate(cases)
+    if args.runs < 1:
+        raise ValueError("--runs must be at least 1.")
     runs = []
     for path in args.prompts:
-        results = evaluate(Path(path).read_text(encoding="utf-8"), cases)
+        results = evaluate(Path(path).read_text(encoding="utf-8"), cases, args.runs)
         runs.append(results)
         print(f"\n{path}: {pass_rate(results):.0f}% passed")
         for r in results:
-            print(f"  {'FAIL' if r['broken'] else 'pass'}  {r['name']}" + (f": {'; '.join(r['broken'])}" if r["broken"] else ""))
+            count = f" ({r['passed']} of {r['runs']} passed)" if r["runs"] > 1 else ""
+            print(f"  {'FAIL' if r['broken'] else 'pass'}  {r['name']}{count}" + (f": {'; '.join(r['broken'])}" if r["broken"] else ""))
             if args.show and r["broken"]:
                 print("        " + (r["reply"].strip() or "(empty reply)").replace("\n", "\n        "))
     if len(runs) > 1:

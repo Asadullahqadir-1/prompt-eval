@@ -55,3 +55,12 @@ def test_show_prints_only_the_failed_replies(monkeypatch, tmp_path, capsys):
     app.main()
     shown = capsys.readouterr().out
     assert "        line one\n        line two" in shown and "ok fine" not in shown
+
+
+def test_a_case_must_pass_every_time(monkeypatch):
+    replies = iter(["ok", "no", "ok", "ok", "ok", "ok"])
+    monkeypatch.setattr(app, "ask", lambda *a: next(replies))
+    cases = [{"name": n, "input": n, "checks": {"contains": ["ok"]}} for n in ("shaky", "steady")]
+    shaky, steady = evaluate("p", cases, runs=3)
+    assert (shaky["passed"], shaky["reply"], bool(shaky["broken"])) == (2, "no", True)
+    assert (steady["passed"], steady["broken"]) == (3, [])
