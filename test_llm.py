@@ -36,3 +36,13 @@ def test_replies_are_steady_unless_asked_otherwise(monkeypatch):
     llm.ask("s", "u")
     llm.ask("s", "u", temperature=0.7)
     assert sent == [0, 0.7]
+
+
+def test_the_waiting_time_can_be_set(monkeypatch):
+    monkeypatch.delenv("OLLAMA_TIMEOUT", raising=False)
+    assert llm.timeout() == 300
+    monkeypatch.setenv("OLLAMA_TIMEOUT", "900")
+    assert llm._client().timeout == 900
+    monkeypatch.setenv("OLLAMA_TIMEOUT", "soon")
+    with pytest.raises(RuntimeError, match="whole number of seconds"):
+        llm.timeout()
