@@ -8,7 +8,7 @@ from pathlib import Path
 from llm import ask, run_cli
 
 
-KNOWN = {"equals", "starts_with", "ends_with", "min_words", "contains", "not_contains", "regex", "max_words", "json_keys"}
+KNOWN = {"any_of", "equals", "starts_with", "ends_with", "min_words", "contains", "not_contains", "regex", "max_words", "json_keys"}
 
 
 def validate(cases) -> None:
@@ -24,7 +24,7 @@ def validate(cases) -> None:
             raise ValueError(f"{label} has no checks, so it would always pass.")
         if unknown := set(case["checks"]) - KNOWN:
             raise ValueError(f"{label} has an unknown check: {', '.join(sorted(unknown))}.")
-        for rule in ("contains", "not_contains", "json_keys"):
+        for rule in ("any_of", "contains", "not_contains", "json_keys"):
             if not isinstance(case["checks"].get(rule, []), list):
                 raise ValueError(f"{label}: {rule} must be a list, such as [\"refund\"].")
         for rule, kind, name in (("equals", str, "text"), ("starts_with", str, "text"), ("ends_with", str, "text"), ("regex", str, "text"),
@@ -45,6 +45,8 @@ def check(reply: str, rules: dict) -> list[str]:
     text, broken = reply.lower(), []
     broken += [f"missing '{w}'" for w in rules.get("contains", []) if w.lower() not in text]
     broken += [f"should not say '{w}'" for w in rules.get("not_contains", []) if w.lower() in text]
+    if "any_of" in rules and not any(w.lower() in text for w in rules["any_of"]):
+        broken.append("has none of: " + ", ".join(rules["any_of"]))
     if "regex" in rules and not re.search(rules["regex"], reply):
         broken.append(f"does not match {rules['regex']}")
     if "equals" in rules and " ".join(text.split()) != " ".join(rules["equals"].lower().split()):

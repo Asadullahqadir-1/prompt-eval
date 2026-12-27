@@ -118,3 +118,10 @@ def test_two_cases_cannot_share_a_name():
 def test_endings():
     assert check("Goodbye, Team\n", {"ends_with": "team"}) == []
     assert check("Goodbye", {"ends_with": "team"}) == ["does not end with 'team'"]
+
+
+def test_one_of_several_words_is_enough():
+    assert check("We will repay you", {"any_of": ["refund", "repay"]}) == []
+    assert check("Sorry", {"any_of": ["refund", "repay"]}) == ["has none of: refund, repay"]
+    with pytest.raises(ValueError, match="any_of must be a list"):
+        validate([{"name": "one", "input": "x", "checks": {"any_of": "refund"}}])
