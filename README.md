@@ -21,6 +21,8 @@ python evaluate.py example/cases.json example/short.txt --save monday.json
 python evaluate.py example/cases.json example/short.txt --before monday.json   # what changed since then
 ```
 
+While you work on one problem, add `--only refund` to run just the cases with that word in their name.
+
 ## How it works
 
 1. Each case has an input and checks: `contains`, `any_of`, `not_contains`, `equals`, `starts_with`, `ends_with`,

@@ -134,3 +134,16 @@ def test_values_in_a_json_reply():
     assert check('{"city": "لاہور"}', {**rules, "json_keys": ["count"]}) == ["JSON has no 'count'"]
     with pytest.raises(ValueError, match="must be pairs"):
         validate([{"name": "one", "input": "x", "checks": {"json_values": ["a"]}}])
+
+
+def test_only_some_cases_run(tmp_path, monkeypatch, capsys):
+    (tmp_path / "c.json").write_text(json.dumps([{"name": n, "input": n, "checks": {"contains": ["ok"]}} for n in ("Refund late", "Greeting")]))
+    (tmp_path / "p.txt").write_text("prompt")
+    asked = []
+    monkeypatch.setattr(app, "ask", lambda prompt, text: asked.append(text) or "ok")
+    monkeypatch.setattr(sys, "argv", ["evaluate.py", str(tmp_path / "c.json"), str(tmp_path / "p.txt"), "--only", "refund"])
+    app.main()
+    assert asked == ["Refund late"]
+    monkeypatch.setattr(sys, "argv", ["evaluate.py", str(tmp_path / "c.json"), str(tmp_path / "p.txt"), "--only", "zzz"])
+    with pytest.raises(ValueError, match="No case has"):
+        app.main()

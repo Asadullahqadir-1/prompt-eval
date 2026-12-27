@@ -113,6 +113,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("cases")
     parser.add_argument("prompts", nargs="+")
+    parser.add_argument("--only", help="run only the cases with this text in their name")
     parser.add_argument("--min", type=float, default=0, help="fail if the last prompt scores below this percentage")
     parser.add_argument("--runs", type=int, default=1, help="ask every case this many times")
     parser.add_argument("--save", type=Path, help="write every result to a new JSON file")
@@ -121,6 +122,10 @@ def main():
     args = parser.parse_args()
     cases = json.loads(Path(args.cases).read_text(encoding="utf-8"))
     validate(cases)
+    if args.only is not None:
+        cases = [case for case in cases if args.only.lower() in str(case["name"]).lower()]
+        if not cases:
+            raise ValueError(f"No case has '{args.only}' in its name.")
     if args.runs < 1:
         raise ValueError("--runs must be at least 1.")
     if args.save and args.save.exists():
