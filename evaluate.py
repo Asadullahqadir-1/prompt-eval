@@ -35,6 +35,9 @@ def validate(cases) -> None:
             re.compile(case["checks"].get("regex", ""))
         except re.error as e:
             raise ValueError(f"{label} has a regex that does not work: {e}.") from None
+    names = [case["name"] for case in cases]
+    if repeated := next((n for n in names if names.count(n) > 1), None):
+        raise ValueError(f"Two cases are called '{repeated}'. Results are compared by name, so each name must be different.")
 
 
 def check(reply: str, rules: dict) -> list[str]:

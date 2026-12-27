@@ -107,3 +107,9 @@ def test_results_are_compared_with_an_earlier_run(tmp_path, monkeypatch, capsys)
         (tmp_path / "old.json").write_text(text)
         with pytest.raises(ValueError, match="not written by --save"):
             app.main()
+
+
+def test_two_cases_cannot_share_a_name():
+    case = {"name": "refund", "input": "x", "checks": {"contains": ["y"]}}
+    with pytest.raises(ValueError, match="Two cases are called 'refund'"):
+        validate([case, {**case, "name": "other"}, case])
