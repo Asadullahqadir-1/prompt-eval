@@ -8,7 +8,7 @@ from pathlib import Path
 from llm import ask, run_cli
 
 
-KNOWN = {"any_of", "equals", "starts_with", "ends_with", "min_words", "contains", "not_contains", "regex", "max_words", "json_keys"}
+KNOWN = {"any_of", "equals", "starts_with", "ends_with", "min_words", "contains", "not_contains", "regex", "max_words", "json_keys", "json_values"}
 
 
 def validate(cases) -> None:
@@ -31,6 +31,8 @@ def validate(cases) -> None:
                                  ("min_words", int, "a whole number"), ("max_words", int, "a whole number")):
             if rule in case["checks"] and type(case["checks"][rule]) is not kind:
                 raise ValueError(f"{label}: {rule} must be {name}.")
+        if not isinstance(case["checks"].get("json_values", {}), dict):
+            raise ValueError(f"{label}: json_values must be pairs, such as {{\"city\": \"Lahore\"}}.")
         try:
             re.compile(case["checks"].get("regex", ""))
         except re.error as e:
@@ -59,11 +61,13 @@ def check(reply: str, rules: dict) -> list[str]:
         broken.append(f"{len(reply.split())} words, at least {rules['min_words']} wanted")
     if "max_words" in rules and len(reply.split()) > rules["max_words"]:
         broken.append(f"{len(reply.split())} words, limit {rules['max_words']}")
-    if "json_keys" in rules:
+    if "json_keys" in rules or "json_values" in rules:
         try:
             data = json.loads(reply)
-            absent = [k for k in rules["json_keys"] if not isinstance(data, dict) or k not in data]
-            broken += [f"JSON has no '{k}'" for k in absent]
+            absent = [k for k in [*rules.get("json_keys", []), *rules.get("json_values", {})] if not isinstance(data, dict) or k not in data]
+            broken += [f"JSON has no '{k}'" for k in dict.fromkeys(absent)]
+            broken += [f"'{k}' is {json.dumps(data[k], ensure_ascii=False)}, not {json.dumps(v, ensure_ascii=False)}"
+                       for k, v in rules.get("json_values", {}).items() if k not in absent and (data[k] != v or type(data[k]) is not type(v))]
         except json.JSONDecodeError:
             broken.append("is not valid JSON")
     return broken

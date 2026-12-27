@@ -125,3 +125,12 @@ def test_one_of_several_words_is_enough():
     assert check("Sorry", {"any_of": ["refund", "repay"]}) == ["has none of: refund, repay"]
     with pytest.raises(ValueError, match="any_of must be a list"):
         validate([{"name": "one", "input": "x", "checks": {"any_of": "refund"}}])
+
+
+def test_values_in_a_json_reply():
+    rules = {"json_values": {"city": "لاہور", "count": 1}}
+    assert check('{"city": "لاہور", "count": 1, "x": 0}', rules) == []
+    assert check('{"city": "Multan", "count": true}', rules) == ["'city' is \"Multan\", not \"لاہور\"", "'count' is true, not 1"]
+    assert check('{"city": "لاہور"}', {**rules, "json_keys": ["count"]}) == ["JSON has no 'count'"]
+    with pytest.raises(ValueError, match="must be pairs"):
+        validate([{"name": "one", "input": "x", "checks": {"json_values": ["a"]}}])
