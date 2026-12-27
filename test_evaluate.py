@@ -147,3 +147,10 @@ def test_only_some_cases_run(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["evaluate.py", str(tmp_path / "c.json"), str(tmp_path / "p.txt"), "--only", "zzz"])
     with pytest.raises(ValueError, match="No case has"):
         app.main()
+
+
+def test_a_table_for_a_pull_request():
+    result = lambda name, *broken: {"name": name, "broken": list(broken)}
+    table = app.to_markdown(["a.txt", "b.txt"], [[result("x|y", "missing 'refund'"), result("two")], [result("x|y"), result("two")]])
+    assert table.splitlines() == ["| Case | a.txt | b.txt |", "|---|---|---|", "| x\\|y | missing 'refund' | pass |",
+                                  "| two | pass | pass |", "| **Passed** | **50%** | **100%** |"]

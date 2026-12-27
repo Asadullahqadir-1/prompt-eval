@@ -98,6 +98,15 @@ def compare(old: list[dict], new: list[dict]) -> dict[str, list[str]]:
     return {"fixed": [n for n, a, b in pairs if a and not b], "newly broken": [n for n, a, b in pairs if b and not a]}
 
 
+def to_markdown(prompts: list[str], runs: list[list[dict]]) -> str:
+    """One row for each case and one column for each prompt."""
+    cell = lambda text: str(text).replace("|", "\\|").replace("\n", " ")
+    lines = ["| Case | " + " | ".join(map(cell, prompts)) + " |", "|---" * (len(prompts) + 1) + "|"]
+    for results in zip(*runs):
+        lines.append(f"| {cell(results[0]['name'])} | " + " | ".join(cell("; ".join(r["broken"])) or "pass" for r in results) + " |")
+    return "\n".join([*lines, "| **Passed** | " + " | ".join(f"**{pass_rate(r):.0f}%**" for r in runs) + " |"]) + "\n"
+
+
 def load_results(path: Path) -> list[dict]:
     """The results of the last prompt in a file written by --save."""
     try:
@@ -143,7 +152,8 @@ def main():
                 print("        " + (r["reply"].strip() or "(empty reply)").replace("\n", "\n        "))
     if args.save:
         report = [{"prompt": path, "pass_rate": round(pass_rate(r), 1), "results": r} for path, r in zip(args.prompts, runs)]
-        args.save.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+        table = args.save.suffix.lower() == ".md"
+        args.save.write_text(to_markdown(args.prompts, runs) if table else json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
         print(f"\nSaved to {args.save}")
     if len(runs) > 1:
         for change, names in compare(runs[0], runs[-1]).items():

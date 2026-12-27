@@ -32,6 +32,7 @@ While you work on one problem, add `--only refund` to run just the cases with th
 4. `--min 80` makes the command fail below 80%, for use in automated checks.
 5. `--runs 3` asks every case three times, and all three replies must pass.
 6. `--save results.json` keeps every reply and score, so you can compare them later.
+   A name such as `results.md` gives a table to paste into a pull request instead.
 7. `--show` prints the full reply of every failed case, so you can see what went wrong.
 
 ## Limits
