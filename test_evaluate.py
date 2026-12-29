@@ -161,3 +161,13 @@ def test_numbers_without_quotes_are_found_early():
         validate([{"name": "a", "input": "b", "checks": {"contains": [5]}}])
     with pytest.raises(ValueError, match="input must be text"):
         validate([{"name": "a", "input": 5, "checks": {"contains": ["5"]}}])
+
+
+def test_files_from_notepad(tmp_path, monkeypatch):
+    (tmp_path / "c.json").write_text('[{"name": "a", "input": "b", "checks": {"contains": ["ok"]}}]', encoding="utf-8-sig")
+    (tmp_path / "p.txt").write_text("Be kind", encoding="utf-8-sig")
+    prompts = []
+    monkeypatch.setattr(app, "ask", lambda prompt, text: prompts.append(prompt) or "ok")
+    monkeypatch.setattr(sys, "argv", ["evaluate.py", str(tmp_path / "c.json"), str(tmp_path / "p.txt")])
+    app.main()
+    assert prompts == ["Be kind"]

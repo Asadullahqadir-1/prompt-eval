@@ -133,7 +133,7 @@ def main():
     parser.add_argument("--before", type=Path, help="compare with a file from an earlier --save")
     parser.add_argument("--show", action="store_true", help="also print the reply of every failed case")
     args = parser.parse_args()
-    cases = json.loads(Path(args.cases).read_text(encoding="utf-8"))
+    cases = json.loads(Path(args.cases).read_text(encoding="utf-8-sig"))
     validate(cases)
     if args.only is not None:
         cases = [case for case in cases if args.only.lower() in str(case["name"]).lower()]
@@ -146,7 +146,7 @@ def main():
     earlier = load_results(args.before) if args.before else None
     runs = []
     for path in args.prompts:
-        results = evaluate(Path(path).read_text(encoding="utf-8"), cases, args.runs)
+        results = evaluate(Path(path).read_text(encoding="utf-8-sig"), cases, args.runs)
         runs.append(results)
         print(f"\n{path}: {pass_rate(results):.0f}% passed")
         for r in results:
