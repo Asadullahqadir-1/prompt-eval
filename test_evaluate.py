@@ -171,3 +171,10 @@ def test_files_from_notepad(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["evaluate.py", str(tmp_path / "c.json"), str(tmp_path / "p.txt")])
     app.main()
     assert prompts == ["Be kind"]
+
+
+def test_not_regex():
+    rules = {"not_regex": r"\d{4,}"}
+    assert check("Call us", rules) == [] and "but says '12345'" in check("Call 12345", rules)[0]
+    with pytest.raises(ValueError, match="does not work"):
+        validate([{"name": "a", "input": "b", "checks": {"not_regex": "("}}])

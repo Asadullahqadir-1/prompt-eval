@@ -8,7 +8,7 @@ from pathlib import Path
 from llm import ask, run_cli
 
 
-KNOWN = {"any_of", "equals", "starts_with", "ends_with", "min_words", "contains", "not_contains", "regex", "max_words", "json_keys", "json_values"}
+KNOWN = {"any_of", "equals", "starts_with", "ends_with", "min_words", "contains", "not_contains", "regex", "not_regex", "max_words", "json_keys", "json_values"}
 
 
 def validate(cases) -> None:
@@ -31,14 +31,15 @@ def validate(cases) -> None:
                 raise ValueError(f"{label}: {rule} must be a list, such as [\"refund\"].")
             if not all(isinstance(word, str) for word in case["checks"].get(rule, [])):
                 raise ValueError(f"{label}: every word of {rule} must be in quotes, such as \"5\".")
-        for rule, kind, name in (("equals", str, "text"), ("starts_with", str, "text"), ("ends_with", str, "text"), ("regex", str, "text"),
+        for rule, kind, name in (("equals", str, "text"), ("starts_with", str, "text"), ("ends_with", str, "text"), ("regex", str, "text"), ("not_regex", str, "text"),
                                  ("min_words", int, "a whole number"), ("max_words", int, "a whole number")):
             if rule in case["checks"] and type(case["checks"][rule]) is not kind:
                 raise ValueError(f"{label}: {rule} must be {name}.")
         if not isinstance(case["checks"].get("json_values", {}), dict):
             raise ValueError(f"{label}: json_values must be pairs, such as {{\"city\": \"Lahore\"}}.")
         try:
-            re.compile(case["checks"].get("regex", ""))
+            for rule in ("regex", "not_regex"):
+                re.compile(case["checks"].get(rule, ""))
         except re.error as e:
             raise ValueError(f"{label} has a regex that does not work: {e}.") from None
     names = [case["name"] for case in cases]
@@ -55,6 +56,8 @@ def check(reply: str, rules: dict) -> list[str]:
         broken.append("has none of: " + ", ".join(rules["any_of"]))
     if "regex" in rules and not re.search(rules["regex"], reply):
         broken.append(f"does not match {rules['regex']}")
+    if "not_regex" in rules and (found := re.search(rules["not_regex"], reply)):
+        broken.append(f"should not match {rules['not_regex']}, but says '{found[0]}'")
     if "equals" in rules and " ".join(text.split()) != " ".join(rules["equals"].lower().split()):
         broken.append(f"is not exactly '{rules['equals']}'")
     if "starts_with" in rules and not text.lstrip().startswith(rules["starts_with"].lower()):

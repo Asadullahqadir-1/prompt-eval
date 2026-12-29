@@ -29,7 +29,7 @@ While you work on one problem, add `--only refund` to run just the cases with th
 ## How it works
 
 1. Each case has an input and checks: `contains`, `any_of`, `not_contains`, `equals`, `starts_with`, `ends_with`,
-   `regex`, `min_words`, `max_words`, `json_keys`, `json_values`.
+   `regex`, `not_regex`, `min_words`, `max_words`, `json_keys`, `json_values`.
 2. Every case runs against each prompt.
 3. The report shows the pass rate, and which cases the new prompt fixed or broke.
 4. `--min 80` makes the command fail below 80%, for use in automated checks.
