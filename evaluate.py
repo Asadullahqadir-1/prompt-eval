@@ -20,6 +20,8 @@ def validate(cases) -> None:
         if missing:
             raise ValueError(f"Case {number} has no {', '.join(missing)}.")
         label = f"Case {number} ({case['name']})"
+        if not isinstance(case["input"], str):
+            raise ValueError(f"{label}: input must be text.")
         if not case["checks"]:
             raise ValueError(f"{label} has no checks, so it would always pass.")
         if unknown := set(case["checks"]) - KNOWN:
@@ -27,6 +29,8 @@ def validate(cases) -> None:
         for rule in ("any_of", "contains", "not_contains", "json_keys"):
             if not isinstance(case["checks"].get(rule, []), list):
                 raise ValueError(f"{label}: {rule} must be a list, such as [\"refund\"].")
+            if not all(isinstance(word, str) for word in case["checks"].get(rule, [])):
+                raise ValueError(f"{label}: every word of {rule} must be in quotes, such as \"5\".")
         for rule, kind, name in (("equals", str, "text"), ("starts_with", str, "text"), ("ends_with", str, "text"), ("regex", str, "text"),
                                  ("min_words", int, "a whole number"), ("max_words", int, "a whole number")):
             if rule in case["checks"] and type(case["checks"][rule]) is not kind:

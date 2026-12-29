@@ -154,3 +154,10 @@ def test_a_table_for_a_pull_request():
     table = app.to_markdown(["a.txt", "b.txt"], [[result("x|y", "missing 'refund'"), result("two")], [result("x|y"), result("two")]])
     assert table.splitlines() == ["| Case | a.txt | b.txt |", "|---|---|---|", "| x\\|y | missing 'refund' | pass |",
                                   "| two | pass | pass |", "| **Passed** | **50%** | **100%** |"]
+
+
+def test_numbers_without_quotes_are_found_early():
+    with pytest.raises(ValueError, match="every word of contains must be in quotes"):
+        validate([{"name": "a", "input": "b", "checks": {"contains": [5]}}])
+    with pytest.raises(ValueError, match="input must be text"):
+        validate([{"name": "a", "input": 5, "checks": {"contains": ["5"]}}])
